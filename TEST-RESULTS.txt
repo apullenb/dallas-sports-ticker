@@ -1,0 +1,113 @@
+
+> dallas-sports-ticker@0.1.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Frame: test outage
+# Subtest: mapping covers every native pixel exactly once, both rotations
+ok 1 - mapping covers every native pixel exactly once, both rotations
+  ---
+  duration_ms: 16.220444
+  type: 'test'
+  ...
+# Subtest: RGB565 little endian
+ok 2 - RGB565 little endian
+  ---
+  duration_ms: 0.917011
+  type: 'test'
+  ...
+# Subtest: all sports, layouts, logo settings, rotations, pages and empty data fit pixel bounds
+ok 3 - all sports, layouts, logo settings, rotations, pages and empty data fit pixel bounds
+  ---
+  duration_ms: 60.587137
+  type: 'test'
+  ...
+# Subtest: Central date boundaries, deduplication, incomplete and stale data
+ok 4 - Central date boundaries, deduplication, incomplete and stale data
+  ---
+  duration_ms: 1.757166
+  type: 'test'
+  ...
+# Subtest: MLB half inning and pre/post status
+ok 5 - MLB half inning and pre/post status
+  ---
+  duration_ms: 0.767596
+  type: 'test'
+  ...
+# Subtest: favorite sorting and single-league split
+ok 6 - favorite sorting and single-league split
+  ---
+  duration_ms: 0.183866
+  type: 'test'
+  ...
+# Subtest: config validation and revision physical override
+ok 7 - config validation and revision physical override
+  ---
+  duration_ms: 0.730079
+  type: 'test'
+  ...
+# Subtest: ESPN URL and 60s fetch cache target using mocked network
+ok 8 - ESPN URL and 60s fetch cache target using mocked network
+  ---
+  duration_ms: 14.994753
+  type: 'test'
+  ...
+# Subtest: logo allowlist rejects arbitrary hosts and redirects are disabled
+ok 9 - logo allowlist rejects arbitrary hosts and redirects are disabled
+  ---
+  duration_ms: 0.861798
+  type: 'test'
+  ...
+# Subtest: actual logo pixel placement
+ok 10 - actual logo pixel placement
+  ---
+  duration_ms: 0.395045
+  type: 'test'
+  ...
+# Subtest: frame protocol body, headers, auth and invalid page
+ok 11 - frame protocol body, headers, auth and invalid page
+  ---
+  duration_ms: 4.029528
+  type: 'test'
+  ...
+# Subtest: preview and device use identical bytes for the same data and settings
+ok 12 - preview and device use identical bytes for the same data and settings
+  ---
+  duration_ms: 4.897115
+  type: 'test'
+  ...
+# Subtest: upstream failure is explicit, not fake demo scores
+ok 13 - upstream failure is explicit, not fake demo scores
+  ---
+  duration_ms: 1.247509
+  type: 'test'
+  ...
+# Subtest: no Redis means no false success for remote publishing
+ok 14 - no Redis means no false success for remote publishing
+  ---
+  duration_ms: 0.650499
+  type: 'test'
+  ...
+# Subtest: real PNG conversion via sharp produces 8 and 12 pixel RGB assets
+ok 15 - real PNG conversion via sharp produces 8 and 12 pixel RGB assets
+  ---
+  duration_ms: 65.525376
+  type: 'test'
+  ...
+# Subtest: remote settings persistence through Redis command contract (mocked service)
+ok 16 - remote settings persistence through Redis command contract (mocked service)
+  ---
+  duration_ms: 1.884888
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 291.70799
+
+Additional checks: app/layout.jsx and app/page.jsx transpiled successfully using TypeScript. firmware/code.py passed CPython syntax check. Next.js production build and real hardware/network tests not run.
