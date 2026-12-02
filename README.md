@@ -19,9 +19,9 @@ To build: `npm run build` then `npm start`. A production build has not yet been 
 
 1. Create a GitHub repository, put the contents of this folder in its root, commit and push. Import it into Vercel as a Next.js project (Node 22+). Do not commit secrets or `firmware/settings.toml`.
 2. In Vercel project environment variables, set `ADMIN_TOKEN` and `DEVICE_TOKEN` to different randomly generated high-entropy values (e.g. `openssl rand -hex 32` twice). Tokens are checked in server routes, and neither is embedded in the client build. In local development only, requests are accepted without a token when the respective environment variable is absent. In production, unset tokens fail closed.
-3. If you want dashboard publishing **without redeploying**, connect an Upstash Redis database and supply `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. These are server-only credentials. Redis is optional; without it, dashboard preview and exporting deployment defaults still work, but the publish route returns 409 rather than pretending to persist settings.
+3. Connect a private Vercel Blob store to the project. Its BLOB_READ_WRITE_TOKEN is provided automatically. The server overwrites a single settings.json on each publish and reads it with useCache:false. No database or history.
 4. Deploy. Use the stable production HTTPS domain, not a protected preview URL; device requests must not be redirected to an interactive login screen.
-5. Open the dashboard. Enter the admin token, load settings, switch ESPN mode to test real score and logo data, then publish if Redis is configured. Without Redis, export `defaults.json`, replace `lib/defaults.json`, and redeploy. If Redis is configured, published settings override defaults; renderer source changes still take effect automatically on deploy.
+5. Open the dashboard, enter the admin token, load settings, switch to ESPN mode and click Publish to ticker. Dashboard settings control the next device request.
 6. Test the device endpoint (replace placeholders):
 
 ```sh
@@ -31,7 +31,7 @@ curl --fail --show-error -D frame.headers -o frame.bin \
 wc -c frame.bin  # must be 12288
 ```
 
-The initial `X-Ticker-Revision` response identifies the active configuration. Use it on subsequent requests to select sport and page. For example: `/api/frame?rev=REVISION&sport=MLB&fav=0&page=1`.
+The initial `X-Ticker-Revision` response identifies the active configuration. Use it on subsequent requests to select the page. Sport and favorite selection follow dashboard settings unless a physical-button firmware explicitly sends control=physical. For example: `/api/frame?rev=REVISION&page=1`.
 
 ## Dashboard
 
@@ -63,7 +63,7 @@ Next fetch revalidation is targeted at 60 seconds for scores and 24 hours for ra
 
 Config changes reset device sport/favorite selection to published defaults on revision mismatch; otherwise physical buttons override those two settings locally. Interface/layout code deployed on the server does not require a device firmware update. New protocol, GPIO mapping, networking logic or low-level driver changes still require firmware changes; application OTA is not implemented in v1.
 
-Other endpoints: `POST /api/preview` (admin token, `{config,page,demo}`; returns base64 of identical frame + preview metadata), `GET /api/config` (admin token), `PUT /api/config` (admin token + config JSON; persists in Redis). Single-device scope. For public deployment, use rate limiting and monitor cost/usage; preview/config endpoints require admin authentication and device endpoint uses separate secret.
+Other endpoints: `POST /api/preview` (admin token, `{config,page,demo}`; returns base64 of identical frame + preview metadata), `GET /api/config` (admin token), `PUT /api/config` (admin token + config JSON; overwrites settings.json in private Blob). Single-device scope. For public deployment, use rate limiting and monitor cost/usage; preview/config endpoints require admin authentication and device endpoint uses separate secret.
 
 ## Hardware / firmware
 
@@ -79,10 +79,10 @@ Reference documentation:
 - https://docs.circuitpython.org/projects/requests/en/latest/api.html
 - https://nextjs.org/docs/app/getting-started/route-handlers
 - https://nextjs.org/docs/app/api-reference/functions/fetch
-- https://upstash.com/docs/redis/features/restapi
+- https://vercel.com/docs/vercel-blob/private-storage
 
 ## Test evidence and next checks
 
-`npm test` executed successfully in Node 22 using the preinstalled Sharp library (16 tests, including 720 renderer permutations). Actual PNG conversion used a synthetic PNG; ESPN/Redis calls were mocked. Both JSX files transpiled with TypeScript and firmware parsed with CPython. Neither Next production build nor browser dashboard runtime nor actual Vercel deployment nor real Pico execution was verified. See `TEST-RESULTS.txt`.
+`npm test` executed successfully in Node 22 using the preinstalled Sharp library (16 tests, including 720 renderer permutations). Actual PNG conversion used a synthetic PNG; ESPN/settings storage calls were mocked. Both JSX files transpiled with TypeScript and firmware parsed with CPython. Neither Next production build nor browser dashboard runtime nor actual Vercel deployment nor real Pico execution was verified. See `TEST-RESULTS.txt`.
 
 Before permanent mount: run GitHub CI, deploy, confirm date-specific live API results for each league, inspect rendered actual logo assets, verify binary length and auth, test Pico with one panel then all three, confirm chain order / orientation / RGB colors, observe heap usage and network reconnects, and run a sustained refresh test. No new controller is assumed. Hardware still requires physical validation.
