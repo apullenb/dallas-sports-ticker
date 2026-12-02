@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {mapPixel,render,selectGames,panels,BYTES,rgb565,makeCanvas,decode565} from '../lib/render.mjs';
+import {mapPixel,render,selectGames,panels,BYTES,rgb565,makeCanvas,decode565,ledLogo565} from '../lib/render.mjs';
 import {normalize,dayKey,demoScores,prioritize,loadScores} from '../lib/sports.mjs';
 import {defaults,validateConfig,revision,effectiveConfig,getConfig,saveConfig} from '../lib/config.mjs';
 import {frameHandler,previewHandler,configHandler} from '../lib/service.mjs';
