@@ -3,7 +3,7 @@ import {mapPixel,render,selectGames,panels,BYTES,rgb565,makeCanvas,decode565,led
 import {normalize,dayKey,demoScores,prioritize,loadScores} from '../lib/sports.mjs';
 import {defaults,validateConfig,revision,effectiveConfig,getConfig,saveConfig} from '../lib/config.mjs';
 import {frameHandler,previewHandler,configHandler} from '../lib/service.mjs';
-import {allowedLogo,loadLogos} from '../lib/logos.mjs';
+import {allowedLogo,loadLogos,simplifyLogo} from '../lib/logos.mjs';
 const conf=(o={})=>validateConfig({...defaults,...o});
 const t=(id,abbr,score,homeAway)=>({team:{id,abbreviation:abbr,color:'123456',logo:'https://a.espncdn.com/i/teamlogos/nba/500/dal.png'},score,homeAway});
 const event=(id,date,state='in',detail='2:17 - 4th',period=4)=>({id,date,competitions:[{status:{period,displayClock:'2:17',type:{state,shortDetail:detail,completed:state==='post'}},competitors:[t('1','DAL','108','away'),t('2','LAL','104','home')]}]});
@@ -31,3 +31,6 @@ test('one matchup per panel, every eligible game rotates, 3 digit scores stay in
 test('LED logo palette retains saturated dark colors and clean black',()=>{assert.equal(ledLogo565(0,0,0,55),0);assert.equal(ledLogo565(255,0,0,100),0xf800);assert.equal(ledLogo565(0,255,0,100),0x07e0);assert.equal(ledLogo565(0,0,255,100),0x001f);const [r,g,b]=decode565(ledLogo565(0,35,90,55));assert(b>0&&b>g&&r===0);const gold=decode565(ledLogo565(255,185,20,55));assert(gold[0]>=gold[1]&&gold[1]>gold[2]);});
 
 test('scoreboard keeps team labels and scores in separate columns and status out of the logos',()=>{const g=demoScores('NBA')[0],c=conf({brightness:100,layout:'featured'});const assets={};g.away.logo='away';g.home.logo='home';assets['away|20']=new Uint8Array(1200).fill(255);assets['home|20']=new Uint8Array(1200).fill(255);const r=render([g],c,{assets});const v=new DataView(r.bytes.buffer),px=(x,y)=>v.getUint16((y*192+64+x)*2,true);for(let y=0;y<20;y++)for(let x=2;x<22;x++)assert.equal(px(x,y),0xffff);for(let y=0;y<20;y++)for(let x=42;x<62;x++)assert.equal(px(x,y),0xffff);for(const [a,b] of [[1,12],[14,31],[33,44],[46,63]])assert(Array.from({length:7},(_,dy)=>Array.from({length:b-a},(_,dx)=>px(a+dx,24+dy))).flat().some(Boolean));});
+
+test('whole logo retains dominant navy and white with no extra halo colors',()=>{const pixels=Uint8Array.from([...Array.from({length:20},()=>[0,35,90,255]).flat(),...Array.from({length:8},()=>[240,240,240,255]).flat(),80,110,160,255,255,0,0,30,0,0,0,255]);const out=simplifyLogo(pixels);const colors=new Set(Array.from({length:out.length/3},(_,i)=>Array.from(out.slice(i*3,i*3+3)).join(',')));assert(colors.has('0,0,255')||colors.has('0,128,255'));assert(colors.has('255,255,255'));assert(colors.has('0,0,0'));assert.equal(colors.size,3);});
+test('purple and gold stay distinct when simplified',()=>{const pixels=Uint8Array.from([...Array.from({length:15},()=>[85,37,130,255]).flat(),...Array.from({length:12},()=>[253,185,39,255]).flat()]);const out=simplifyLogo(pixels);assert.deepEqual([...out.slice(0,3)],[128,0,255]);assert.deepEqual([...out.slice(-3)],[255,128,0]);});
