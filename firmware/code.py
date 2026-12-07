@@ -24,7 +24,7 @@ fb = array('H', [0] * (WIDTH * HEIGHT))
 gc.collect()
 staging = bytearray(SIZE)
 matrix = rgbmatrix.RGBMatrix(width=WIDTH, height=HEIGHT,
-    bit_depth=max(2, min(6, int(os.getenv('TICKER_BIT_DEPTH', 2)))),
+    bit_depth=4,
     rgb_pins=[board.GP8, board.GP9, board.GP10, board.GP11, board.GP12, board.GP13],
     addr_pins=[board.GP15, board.GP16, board.GP17, board.GP18],
     clock_pin=board.GP14, latch_pin=board.GP19, output_enable_pin=board.GP20,
@@ -59,11 +59,7 @@ auto_advance = False
 PANEL_AMPS = (2.5, 2.5, 4.0)
 LED_BUDGET_AMPS = 1.87
 def duty(v, maximum):
-    upper = 0.0
-    for bits in range(2, 7):
-        levels = (1 << bits) - 1
-        upper = max(upper, ((v * levels + maximum - 1) // maximum) / levels)
-    return upper
+    return ((v * 15 + maximum - 1) // maximum) / 15
 
 D5 = tuple(duty(v, 31) for v in range(32))
 D6 = tuple(duty(v, 63) for v in range(64))
