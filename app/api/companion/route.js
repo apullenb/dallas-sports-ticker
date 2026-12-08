@@ -1,4 +1,4 @@
-import {admin,unlock,safeOrigin,readStore,writeStore,publicConnection,publicConnections,candidate,verifyCandidate,makeId,isPreview,empty} from '../../../lib/companion-store.mjs';
+import {admin,unlock,pair,safeOrigin,readStore,writeStore,publicConnection,publicConnections,candidate,verifyCandidate,makeId,isPreview,empty} from '../../../lib/companion-store.mjs';
 import {discoverESPN,discoverSleeper,discoverYahoo,fetchMatchup} from '../../../lib/companion-providers.mjs';
 import {yahooStart,yahooAccess} from '../../../lib/companion-yahoo.mjs';
 import {validatePrefs,generateCompanion} from '../../../lib/companion-engine.mjs';
@@ -9,7 +9,7 @@ const json=(body,status=200,headers={})=>Response.json(body,{status,headers:{'Ca
 function leagueHints(){const leagueId=process.env.ESPN_FOOTBALL_LEAGUE_ID;if(!leagueId)return {};return {football:{leagueId,leagueName:process.env.ESPN_FOOTBALL_LEAGUE_NAME||'Your football league',teamName:process.env.ESPN_FOOTBALL_TEAM_NAME||''}};}
 async function discoverPersonalESPN(body,s){
  const hint=leagueHints()[body.sport],identity=String(body.identity||'').trim()||hint?.leagueId;
- if(!identity)throw Error('Open your ESPN team page and paste its address.');
+ if(!identity)throw Error('Enter your ESPN league ID number.');
  const input={...body,identity};const explicit=Boolean(body.swid||body.espns2);
  if(!explicit){const old=Object.values(s.connections).find(c=>c.provider==='ESPN'&&c.swid&&c.espns2);if(old){input.swid=old.swid;input.espns2=old.espns2;}}
  let teams;
@@ -19,6 +19,7 @@ async function discoverPersonalESPN(body,s){
 }
 export async function POST(req){if(!safeOrigin(req))return json({error:'Invalid request origin.'},403);let body;try{body=await req.json();}catch{return json({error:'Invalid request.'},400);}const {action}=body||{};
  if(action==='unlock'){const session=unlock(body.key);return session?json({ok:true},200,{'Set-Cookie':session}):json({error:'Invalid administrator key, or authentication is not configured.'},401);}
+ if(action==='pair'){const session=pair(body.code);return session?json({ok:true},200,{'Set-Cookie':session}):json({error:'This setup link is invalid or no longer active.'},401);}
  const authorized=admin(req);if(!authorized&&action!=='preview')return json({error:'Unlock your ticker first.'},401);
  try{const s=authorized?await readStore():empty();
  if(action==='state')return json({published:s.published,connections:publicConnections(s),leagueHints:leagueHints(),preview:isPreview()});
