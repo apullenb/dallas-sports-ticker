@@ -1,0 +1,22 @@
+import {admin,unlock,safeOrigin,readStore,writeStore,publicConnection,publicConnections,candidate,verifyCandidate,makeId,isPreview,empty} from '../../../lib/companion-store.mjs';
+import {discoverESPN,discoverSleeper,discoverYahoo,fetchMatchup} from '../../../lib/companion-providers.mjs';
+import {yahooStart,yahooAccess} from '../../../lib/companion-yahoo.mjs';
+import {validatePrefs,generateCompanion} from '../../../lib/companion-engine.mjs';
+import {getConfig,defaults} from '../../../lib/config.mjs';
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
+const json=(body,status=200,headers={})=>Response.json(body,{status,headers:{'Cache-Control':'no-store',...headers}});
+export async function POST(req){if(!safeOrigin(req))return json({error:'Invalid request origin.'},403);let body;try{body=await req.json();}catch{return json({error:'Invalid request.'},400);}const {action}=body||{};
+ if(action==='unlock'){const session=unlock(body.key);return session?json({ok:true},200,{'Set-Cookie':session}):json({error:'Invalid administrator key, or authentication is not configured.'},401);}
+ const authorized=admin(req);if(!authorized&&action!=='preview')return json({error:'Unlock your ticker first.'},401);
+ try{const s=authorized?await readStore():empty();
+ if(action==='state')return json({published:s.published,connections:publicConnections(s),preview:isPreview()});
+ if(action==='preview'){const prefs=body.config||{};if(!authorized&&Object.keys(prefs.fantasy||{}).length)return json({error:'Unlock your ticker to view fantasy data.'},401);const base=await getConfig().catch(()=>defaults),p=Number(body.page||0);if(!Number.isSafeInteger(p)||p<0||p>1000000)throw Error('Invalid page.');const out=await generateCompanion(prefs,s,base,p);return json({...out,bytes:Buffer.from(out.bytes).toString('base64')});}
+ if(action==='yahoo-start'){if(!['football','baseball'].includes(body.sport))throw Error('Invalid sport.');if(s.yahoo){try{await yahooAccess(s);return json({authorized:true});}catch{}}const r=yahooStart(body.sport);return json({url:r.url},200,{'Set-Cookie':r.cookie});}
+ if(action==='discover'){const {provider,sport}=body;if(!['football','baseball'].includes(sport))throw Error('Invalid sport.');const teams=provider==='ESPN'?await discoverESPN(body):provider==='Sleeper'?await discoverSleeper(body):provider==='Yahoo'?await discoverYahoo(sport,await yahooAccess(s)):[];return json({teams:teams.map(c=>({name:c.leagueName+' · '+c.name,ticket:candidate(c)}))});}
+ if(action==='connect'){const c=verifyCandidate(body.selection?.ticket,body.sport);await fetchMatchup(c,{yahooAccess:c.provider==='Yahoo'?await yahooAccess(s):undefined});c.id=makeId();s.connections[c.id]=c;s.draftConnections[c.sport]=c.id;await writeStore(s);return json({connection:publicConnection(c)});}
+ if(action==='remove'){if(!['football','baseball'].includes(body.sport))throw Error('Invalid sport.');delete s.draftConnections[body.sport];await writeStore(s);return json({ok:true});}
+ if(action==='publish'){const config=validatePrefs(body.config,s);s.published=config;const keep=new Set([...Object.values(s.draftConnections),...Object.values(config.fantasy).map(x=>x.id)]);for(const id of Object.keys(s.connections))if(!keep.has(id))delete s.connections[id];await writeStore(s);return json({config,preview:isPreview()});}
+ return json({error:'Unknown action.'},400);
+ }catch(e){return json({error:String(e?.message||'Companion request failed.').slice(0,250)},400);}
+}
