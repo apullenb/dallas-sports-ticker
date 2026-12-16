@@ -90,3 +90,7 @@ The final RGB565 frame is limited to a 60% brightness setting and a 1.87A estima
 `npm test` executed successfully in Node 22 using the preinstalled Sharp library (16 tests, including 720 renderer permutations). Actual PNG conversion used a synthetic PNG; ESPN/settings storage calls were mocked. Both JSX files transpiled with TypeScript and firmware parsed with CPython. Neither Next production build nor browser dashboard runtime nor actual Vercel deployment nor real Pico execution was verified. See `TEST-RESULTS.txt`.
 
 Before permanent mount: run GitHub CI, deploy, confirm date-specific live API results for each league, inspect rendered actual logo assets, verify binary length and auth, test Pico with one panel then all three, confirm chain order / orientation / RGB colors, observe heap usage and network reconnects, and run a sustained refresh test. No new controller is assumed. Hardware still requires physical validation.
+
+## Five-view ticker demo
+
+Turn on **Demo mode** on the main dashboard to preview a repeating sequence of NBA, NFL, MLB, fantasy football and fantasy baseball sample displays. Select **Publish to ticker** to send the mode to the device. The existing rotation speed controls the time per view (slow 20 seconds, normal 12 seconds, fast 6 seconds). Demo scores and fantasy rosters are synthetic, and no live sports or fantasy account is needed to preview them. Disable Demo mode and publish again to return to the saved live preferences. The existing Pico firmware and frame protocol do not need to change.
