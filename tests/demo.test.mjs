@@ -41,3 +41,47 @@ test('disabling demo returns to live provider path',async()=>{
  const result=await generateCompanion({...prefs,demoMode:false},store,defaults,0,{...deps,loadScores:async()=>{calls++;return [];}});
  assert.equal(calls,3);assert.equal(result.demoMode,undefined);assert.equal(result.pages,1);
 });
+
+test('all three demo league dashboards retain their ball icon, league title and smaller DEMO below it',async()=>{
+ const icons=[];
+ for(let page=0;page<3;page++){
+  const r=await generateCompanion(prefs,store,defaults,page,deps),v=new DataView(r.bytes.buffer);
+  const lit=(p,x,y)=>{const [a,b]=mapPixel(p,x,y,r.rotation);return v.getUint16(2*(b*192+a),true)!==0;};
+  const band=(p,y0,y1,w=32)=>Array.from({length:(y1-y0+1)*w},(_,i)=>lit(p,i%w,y0+Math.floor(i/w)));
+  const icon=band(0,0,14);assert(icon.filter(Boolean).length>40);
+  icons.push(icon.join(''));
+  assert(band(0,16,22).some(Boolean),'league name must be present');
+  assert(!band(0,23,23).some(Boolean),'league and demo label should be separated');
+  assert(band(0,24,28).some(Boolean),'five-row demo label');
+  assert(!band(0,29,29).some(Boolean),'demo label must end before the divider');
+  assert(band(0,30,30).every(Boolean));
+ }
+ assert.equal(new Set(icons).size,3);
+});
+
+test('fantasy demo has tall score glyphs, a wide-screen split, projections and week/lead context',async()=>{
+ for(const page of [3,4]){
+  const r=await generateCompanion(prefs,store,defaults,page,deps),v=new DataView(r.bytes.buffer);
+  const lit=(p,x,y)=>{const [a,b]=mapPixel(p,x,y,r.rotation);return v.getUint16(2*(b*192+a),true)!==0;};
+  for(const cell of [0,1]){
+   for(let y=8;y<20;y++)assert(Array.from({length:32},(_,x)=>lit(1,cell*32+x,y)).some(Boolean),'current score fills twelve rows');
+   for(let y=19;y<31;y++)assert(Array.from({length:32},(_,x)=>lit(2,cell*32+x,y)).some(Boolean),'projected score fills twelve rows');
+  }
+  assert(Array.from({length:64},(_,x)=>lit(1,x,21)).every(Boolean),'firmware expands the two score cells');
+  assert(!Array.from({length:64},(_,x)=>lit(1,x,7)).some(Boolean),'space between names and score');
+  for(const [start,end] of [[29,33],[38,44],[48,52],[56,62]])assert(Array.from({length:32*(end-start+1)},(_,i)=>lit(0,i%32,start+Math.floor(i/32))).some(Boolean),'fantasy demo, week and lead labels');
+ }
+});
+
+test('connected fantasy matchups use the clearer score layout and handle missing or long scores',async()=>{
+ const conn={id:'f',sport:'football',name:'Long fantasy team name',provider:'ESPN',leagueName:'League'};
+ const live={...companionDefaults,featured:false,teams:[],fantasy:{football:{id:'f'}}};
+ for(const matchup of [
+  {name:'Long fantasy team name',opponent:'Another fantasy team',points:'129.48',against:'112.69',status:'WK 14'},
+  {name:'Long fantasy team name',opponent:'Unavailable',points:'—',against:'—',status:'OFFLINE'},
+  {name:'Team',opponent:'Other',points:'10000',against:'-12.5',status:'WK 14'}
+ ]){
+  const r=await generateCompanion(live,{connections:{f:conn}},defaults,0,{...deps,loadScores:async()=>[],fetchMatchup:async()=>matchup});
+  assert.equal(r.bytes.length,12288);assert(estimateFrameAmps(r.bytes)<=1.87);assert.equal(r.demoMode,undefined);
+ }
+});
