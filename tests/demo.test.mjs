@@ -64,12 +64,12 @@ test('fantasy demo has tall score glyphs, a wide-screen split, projections and w
   const r=await generateCompanion(prefs,store,defaults,page,deps),v=new DataView(r.bytes.buffer);
   const lit=(p,x,y)=>{const [a,b]=mapPixel(p,x,y,r.rotation);return v.getUint16(2*(b*192+a),true)!==0;};
   for(const cell of [0,1]){
-   for(let y=8;y<20;y++)assert(Array.from({length:32},(_,x)=>lit(1,cell*32+x,y)).some(Boolean),'current score fills twelve rows');
-   for(let y=19;y<31;y++)assert(Array.from({length:32},(_,x)=>lit(2,cell*32+x,y)).some(Boolean),'projected score fills twelve rows');
+   for(let y=10;y<20;y++)assert(Array.from({length:32},(_,x)=>lit(1,cell*32+x,y)).some(Boolean),'current score fills ten rows');
+   for(let y=20;y<30;y++)assert(Array.from({length:32},(_,x)=>lit(2,cell*32+x,y)).some(Boolean),'projected score fills ten rows');
   }
   assert(Array.from({length:64},(_,x)=>lit(1,x,21)).every(Boolean),'firmware expands the two score cells');
-  assert(!Array.from({length:64},(_,x)=>lit(1,x,7)).some(Boolean),'space between names and score');
-  for(const [start,end] of [[29,33],[38,44],[48,52],[56,62]])assert(Array.from({length:32*(end-start+1)},(_,i)=>lit(0,i%32,start+Math.floor(i/32))).some(Boolean),'fantasy demo, week and lead labels');
+  assert(!Array.from({length:64},(_,x)=>lit(1,x,8)||lit(1,x,9)).some(Boolean),'space between names and score');
+  for(const [start,end] of [[29,33],[38,44],[47,53],[56,62]])assert(Array.from({length:32*(end-start+1)},(_,i)=>lit(0,i%32,start+Math.floor(i/32))).some(Boolean),'fantasy demo, week and lead labels');
  }
 });
 
@@ -83,5 +83,37 @@ test('connected fantasy matchups use the clearer score layout and handle missing
  ]){
   const r=await generateCompanion(live,{connections:{f:conn}},defaults,0,{...deps,loadScores:async()=>[],fetchMatchup:async()=>matchup});
   assert.equal(r.bytes.length,12288);assert(estimateFrameAmps(r.bytes)<=1.87);assert.equal(r.demoMode,undefined);
+ }
+});
+
+// Mirror the user's working Dec 11 four-panel firmware, not the original
+// three-panel repository firmware. Its 2-bit PWM and widened separator
+// have a different current estimate and a 1.50A local LED budget.
+function fourPanelEstimate(bytes,rotation){
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ const at=(p,x,y)=>{const [a,b]=mapPixel(p,x,y,rotation);return v.getUint16(2*(b*192+a),true);};
+ const duty=(v,max)=>Math.ceil(v*3/max);
+ const rowColor=y=>{const col=at(1,0,y);return col&&Array.from({length:64},(_,x)=>at(1,x,y)).every(c=>c===col)?col:0;};
+ const line=rowColor(21);
+ const score=(value)=>duty(value>>11,31)+duty(value>>5&63,63)+duty(value&31,31);
+ let side=0,wide=0,bottom=0;
+ for(let y=0;y<64;y++)for(let x=0;x<32;x++)side+=score(at(0,x,y));
+ for(let y=0;y<32;y++){
+  for(let x=0;x<64;x++)bottom+=score(at(2,x,y));
+  for(let x=0;x<128;x++){
+   const value=line?(y<21?(x>=16&&x<48?at(1,x-16,y):x>=80&&x<112?at(1,x-48,y):0):y===21?line:x>=32&&x<96?at(1,x-32,y):0):rowColor(y)||(x>=32&&x<96?at(1,x-32,y):0);
+   wide+=score(value);
+  }
+ }
+ return (4*side+2.5*wide+2.5*bottom)/(3*2048*3);
+}
+
+test('fantasy scenes leave margin under the real four-panel 2-bit firmware budget',async()=>{
+ for(const brightness of [55,60,100]){
+  for(const page of [3,4]){
+   const r=await generateCompanion(prefs,store,{...defaults,brightness},page,deps);
+   const amps=fourPanelEstimate(r.bytes,r.rotation);
+   assert(amps<1.35,'fantasy frame estimated '+amps.toFixed(3)+' A before local dimming');
+  }
  }
 });
