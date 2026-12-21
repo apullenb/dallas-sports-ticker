@@ -16,8 +16,9 @@ export async function GET(req){
  try{
   const base=await getConfig(),c=s.published,q=new URL(req.url).searchParams,rev=revision({config:c,base}),p=q.get('rev')===rev?Number(q.get('page')||0):0;
   if(!Number.isSafeInteger(p)||p<0||p>1000000)return Response.json({error:'Invalid page'},{status:400});
-  const selected=c.demoMode?{sport:base.sport,favoriteOnly:false,override:false}:physicalSelection(base,q,rev);
+  const companionControls=c.demoMode||c.sportFilter||c.pinDallas||c.pinFantasy;
+  const selected=companionControls?{sport:base.sport,favoriteOnly:false,override:false}:physicalSelection(base,q,rev);
   const r=selected.override?await generate({...base,sport:selected.sport,favoriteOnly:selected.favoriteOnly,showcase:false},p,false):await generateCompanion(c,s,base,p);
   return new Response(r.bytes,{headers:{'Content-Type':'application/octet-stream','Content-Length':String(r.bytes.length),'Cache-Control':'no-store','X-Ticker-Protocol':'1','X-Ticker-Sport':r.sport||selected.sport,'X-Ticker-Favorite':selected.favoriteOnly?'1':'0','X-Ticker-Revision':rev,'X-Ticker-Page':String(r.page),'X-Ticker-Pages':String(r.pages),'X-Ticker-Rotation':String(interval(c))}});
- }catch{if(s.published.demoMode)return Response.json({error:'Demo frame unavailable'},{status:503,headers:{'Cache-Control':'no-store'}});return frameHandler(req);}
+ }catch{if(s.published.demoMode||s.published.sportFilter||s.published.pinDallas||s.published.pinFantasy)return Response.json({error:'Ticker frame unavailable'},{status:503,headers:{'Cache-Control':'no-store'}});return frameHandler(req);}
 }

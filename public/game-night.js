@@ -1,27 +1,35 @@
 "use strict";
-const categories = {
-  NBA: "ATL:Hawks|BOS:Celtics|BKN:Nets|CHA:Hornets|CHI:Bulls|CLE:Cavaliers|DAL:Dallas Mavericks|DEN:Nuggets|DET:Pistons|GSW:Warriors|HOU:Rockets|IND:Pacers|LAC:Clippers|LAL:Lakers|MEM:Grizzlies|MIA:Heat|MIL:Bucks|MIN:Timberwolves|NOP:Pelicans|NYK:Knicks|OKC:Thunder|ORL:Magic|PHI:76ers|PHX:Suns|POR:Trail Blazers|SAC:Kings|SAS:Spurs|TOR:Raptors|UTA:Jazz|WAS:Wizards",
-  NFL: "ARI:Cardinals|ATL:Falcons|BAL:Ravens|BUF:Bills|CAR:Panthers|CHI:Bears|CIN:Bengals|CLE:Browns|DAL:Dallas Cowboys|DEN:Broncos|DET:Lions|GB:Packers|HOU:Texans|IND:Colts|JAX:Jaguars|KC:Chiefs|LV:Raiders|LAC:Chargers|LAR:Rams|MIA:Dolphins|MIN:Vikings|NE:Patriots|NO:Saints|NYG:Giants|NYJ:Jets|PHI:Eagles|PIT:Steelers|SF:49ers|SEA:Seahawks|TB:Buccaneers|TEN:Titans|WSH:Commanders",
-  MLB: "ARI:Diamondbacks|ATL:Braves|BAL:Orioles|BOS:Red Sox|CHC:Cubs|CWS:White Sox|CIN:Reds|CLE:Guardians|COL:Rockies|DET:Tigers|HOU:Astros|KC:Royals|LAA:Angels|LAD:Dodgers|MIA:Marlins|MIL:Brewers|MIN:Twins|NYM:Mets|NYY:Yankees|ATH:Athletics|PHI:Phillies|PIT:Pirates|SD:Padres|SF:Giants|SEA:Mariners|STL:Cardinals|TB:Rays|TEX:Texas Rangers|TOR:Blue Jays|WSH:Nationals"
-};
-const teams=Object.entries(categories).flatMap(([sport,list])=>list.split("|").map(entry=>{const [code,name]=entry.split(":");return {id:sport+":"+code,sport,code,name};}));
-const $=id=>document.getElementById(id),sports={football:"Football",baseball:"Baseball"};
-const defaults={teams:["NBA:DAL","NFL:DAL","MLB:TEX"],featured:true,fantasy:{},priority:"auto",speed:23,demoMode:false};
+const $=id=>document.getElementById(id),sports={football:"Football",baseball:"Baseball"},sportChoices=["all","NBA","NFL","MLB"];
+const defaults={teams:["NBA:DAL","NFL:DAL","MLB:TEX"],featured:true,fantasy:{},priority:"auto",speed:23,demoMode:false,sportFilter:"all",pinDallas:false,showFantasy:true,pinFantasy:false,brightness:55};
+function normalize(v={},connections=v.fantasy||{}){
+ const legacySports=[...new Set((v.teams||[]).map(t=>t.split(":")[0]))];
+ const sportFilter=sportChoices.includes(v.sportFilter)?v.sportFilter:v.featured===false&&legacySports.length===1?legacySports[0]:"all";
+ return {...defaults,...v,sportFilter,featured:true,priority:"auto",fantasy:connections,brightness:Number.isInteger(v.brightness)?Math.max(30,Math.min(60,v.brightness)):defaults.brightness};
+}
 let config=structuredClone(defaults),saved=null,viewingSaved=false,paused=matchMedia("(prefers-reduced-motion: reduce)").matches,activeSport,choices=[],page=0,pages=1,seq=0,connected=false,authNext=null;
-try{const draft=JSON.parse(localStorage.getItem("dgn-draft-v2")||"null");if(draft&&Array.isArray(draft.teams))config={...defaults,...draft,fantasy:{}};}catch{}
+try{const draft=JSON.parse(localStorage.getItem("dgn-draft-v2")||"null");if(draft&&Array.isArray(draft.teams))config=normalize(draft,{});}catch{}
 async function api(action,data={}){const r=await fetch("/api/companion",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...data}),credentials:"same-origin"});const j=await r.json().catch(()=>({error:"Server returned "+r.status}));if(!r.ok){const e=Error(j.error||"Request failed");e.status=r.status;e.code=j.code;throw e;}return j;}
 function status(s,error=false,source="action"){const el=$("status");el.textContent=s;el.hidden=!s;el.classList.toggle("error",error);el.dataset.source=source;}
 function previewStatus(s,error=false){const el=$("status");if(!s&&!el.hidden&&el.dataset.source==="action"&&!error)return;status(s,error,"preview");}
 async function withAuth(task){try{return await task();}catch(e){if(e.status!==401)throw e;return new Promise((resolve,reject)=>{if(authNext){reject(Error("PIN entry is already open."));return;}authNext={task,resolve,reject};$("pin").value="";$("pinError").textContent="";$("auth").showModal();$("pin").focus();});}}
-$("pinForm").onsubmit=async e=>{e.preventDefault();$("pinSubmit").disabled=true;try{await api("unlock",{pin:$("pin").value});$("pin").value="";$("auth").close();const next=authNext;authNext=null;const current={...config};await loadState();config={...config,teams:current.teams,featured:current.featured,priority:current.priority,speed:current.speed,demoMode:current.demoMode};renderControls();if(next){try{next.resolve(await next.task());}catch(e){next.reject(e);}}}catch(e){$("pinError").textContent=e.message;}finally{$("pinSubmit").disabled=false;}};
+$("pinForm").onsubmit=async e=>{e.preventDefault();$("pinSubmit").disabled=true;try{await api("unlock",{pin:$("pin").value});$("pin").value="";$("auth").close();const next=authNext;authNext=null;const current={...config};await loadState();config=normalize({...current},config.fantasy);renderControls();if(next){try{next.resolve(await next.task());}catch(e){next.reject(e);}}}catch(e){$("pinError").textContent=e.message;}finally{$("pinSubmit").disabled=false;}};
 function cancelPIN(){if(authNext)authNext.reject(Error("Cancelled."));authNext=null;$("pin").value="";if($("auth").open)$("auth").close();}
 $("authCancel").onclick=cancelPIN;$("auth").addEventListener("cancel",e=>{e.preventDefault();cancelPIN();});
 function persist(){try{const {fantasy,...rest}=config;localStorage.setItem("dgn-draft-v2",JSON.stringify(rest));}catch{}}
 function update(){viewingSaved=false;page=0;last=Date.now();status("");persist();renderControls();refresh();}
-function button(team,selected){const b=document.createElement("button");b.className="chip";b.textContent=selected?team.name+" ×":team.name+" · "+team.sport;b.setAttribute("aria-pressed",String(selected));b.onclick=()=>{config.teams=selected?config.teams.filter(x=>x!==team.id):[...config.teams,team.id];update();};return b;}
-function search(){const q=$("search").value.toLowerCase().trim(),found=teams.filter(t=>!config.teams.includes(t.id)&&(t.name+" "+t.code+" "+t.sport).toLowerCase().includes(q));$("results").replaceChildren(...found.slice(0,12).map(t=>button(t,false)));if(!found.length)$("results").textContent="No matching teams.";}
 function fantasyRows(){$("fantasy").replaceChildren();for(const [sport,label] of Object.entries(sports)){const row=document.createElement("div");row.className="fantasyRow";const title=document.createElement("div");title.textContent=label;const c=config.fantasy[sport];if(c){const sm=document.createElement("small");sm.textContent=c.provider+" · "+c.name;title.append(sm);}const actions=document.createElement("div"),b=document.createElement("button");b.className="secondary";b.textContent=c?"Change":"Connect";b.onclick=()=>openFantasy(sport);actions.append(b);if(c){const x=document.createElement("button");x.className="link";x.textContent="Remove";x.onclick=async()=>{try{await withAuth(()=>api("remove",{sport}));delete config.fantasy[sport];update();}catch(e){status(e.message,true);}};actions.append(x);}row.append(title,actions);$("fantasy").append(row);}}
-function renderControls(){$("teams").replaceChildren(...teams.filter(t=>config.teams.includes(t.id)).map(t=>button(t,true)));$("featured").checked=config.featured;$("demoMode").checked=config.demoMode===true;$("priority").value=config.priority;$("speed").value=config.speed;fantasyRows();search();$("publish").disabled=!config.demoMode&&!config.teams.length&&!config.featured&&!Object.keys(config.fantasy).length;}
+function renderControls(){
+ $("demoMode").checked=config.demoMode===true;
+ for(const sport of sportChoices)$("sport-"+sport).setAttribute("aria-pressed",String(config.sportFilter===sport));
+ $("pinDallas").checked=config.pinDallas===true;
+ $("showFantasy").checked=config.showFantasy!==false;
+ $("pinFantasy").checked=config.pinFantasy===true;
+ $("pinFantasy").disabled=!config.showFantasy&&!config.demoMode;
+ $("speed").value=config.speed;
+ $("brightness").value=config.brightness;
+ $("brightnessValue").textContent=config.brightness+"%";
+ fantasyRows();
+}
 let leagueHints={};
 api("league-hints").then(j=>{leagueHints=j.leagueHints||{};if($("connect").open)applyLeagueHint();}).catch(()=>{});
 function applyLeagueHint(){
@@ -43,7 +51,7 @@ async function discover(){const p=$("provider").value;$("connectionError").textC
  }catch(e){if(p==="ESPN"&&e.code==="ESPN_PRIVATE"){$("credentials").hidden=false;$("privateToggle").textContent="Hide ESPN setup";$("connectionError").textContent="ESPN requires a connection for this league. Follow the steps above, then try again.";}else $("connectionError").textContent=e.message;}finally{$("discover").disabled=false;}}
 function showChoices(list){choices=list;$("league").replaceChildren(...list.map((t,i)=>new Option(t.name,i)));$("teamChoice").hidden=!list.length;if(!list.length){$("connectionError").textContent="No eligible teams found.";return;}const preferred=list.findIndex(t=>t.preferred);$("league").value=String(Math.max(0,preferred));clearESPN();$("espnPrivateOption").hidden=true;$("discover").hidden=true;$("connectTeam").hidden=false;$("connectionError").textContent="";}
 $("discover").onclick=discover;
-$("fantasyForm").onsubmit=async e=>{e.preventDefault();if(!choices.length){await discover();return;}const t=choices[Number($("league").value)];if(!t)return;$("connectTeam").disabled=true;try{const j=await withAuth(()=>api("connect",{sport:activeSport,selection:t}));if(!j)return;config.fantasy[activeSport]=j.connection;clearESPN();$("connect").close();update();}catch(e){$("connectionError").textContent=e.message;}finally{$("connectTeam").disabled=false;}};
+$("fantasyForm").onsubmit=async e=>{e.preventDefault();if(!choices.length){await discover();return;}const t=choices[Number($("league").value)];if(!t)return;$("connectTeam").disabled=true;try{const j=await withAuth(()=>api("connect",{sport:activeSport,selection:t}));if(!j)return;config.fantasy[activeSport]=j.connection;config.showFantasy=true;clearESPN();$("connect").close();update();}catch(e){$("connectionError").textContent=e.message;}finally{$("connectTeam").disabled=false;}};
 const canvases=[$("side"),$("front"),$("bottom")];
 function draw(base64,rotation){
  const raw=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));if(raw.length!==12288)throw Error("Invalid display frame");const v=new DataView(raw.buffer);
@@ -61,10 +69,17 @@ function draw(base64,rotation){
  }
 }
 async function refresh(){const id=++seq,prefs=viewingSaved&&saved?saved:config;try{const j=await api("preview",{config:prefs,page});if(id!==seq)return;pages=j.pages;page=j.page;draw(j.bytes,j.rotation);$("previewMode").textContent=j.demoMode?"DEMO · "+j.scene+" ("+(j.page+1)+"/"+j.pages+")":"Live preview";previewStatus(j.warnings?.join(" · ")||"");}catch(e){if(id===seq)previewStatus(e.message,true);}}
-async function loadState(){try{const j=await api("state");connected=true;saved=j.published||null;leagueHints=j.leagueHints||{};if($("connect").open)applyLeagueHint();config={...defaults,...(j.draft||saved||config),fantasy:j.connections||{}};renderControls();await refresh();}catch(e){if(e.status!==401)status(e.message,true);}}
-$("more").onclick=()=>{$("teamSearch").hidden=!$("teamSearch").hidden;$("more").setAttribute("aria-expanded",String(!$("teamSearch").hidden));$("more").textContent=$("teamSearch").hidden?"+ Add teams":"Close team search";if(!$("teamSearch").hidden)$("search").focus();};
-$("search").oninput=search;$("demoMode").onchange=e=>{config.demoMode=e.target.checked;update();};$("featured").onchange=e=>{config.featured=e.target.checked;update();};$("priority").onchange=e=>{config.priority=e.target.value;update();};$("speed").onchange=e=>{config.speed=Number(e.target.value);update();};$("pause").onclick=()=>{paused=!paused;$("pause").textContent=paused?"Resume":"Pause";};$("pause").textContent=paused?"Resume":"Pause";
-$("publish").onclick=async()=>{try{await withAuth(async()=>{const j=await api("publish",{config});saved=j.config;viewingSaved=true;page=0;last=Date.now();renderControls();await refresh();status(j.preview?"Saved to isolated preview. Your live ticker is unchanged.":j.config.demoMode?"Demo published to your ticker.":"Live settings published to your ticker.");});}catch(e){status(e.message,true);}};
+async function loadState(){try{const j=await api("state");connected=true;saved=j.published||null;leagueHints=j.leagueHints||{};if($("connect").open)applyLeagueHint();config=normalize(j.draft||saved||config,j.connections||{});renderControls();await refresh();}catch(e){if(e.status!==401)status(e.message,true);}}
+for(const sport of sportChoices)$("sport-"+sport).onclick=()=>{config.sportFilter=sport;update();};
+$("demoMode").onchange=e=>{config.demoMode=e.target.checked;update();};
+$("pinDallas").onchange=e=>{config.pinDallas=e.target.checked;update();};
+$("showFantasy").onchange=e=>{config.showFantasy=e.target.checked;update();};
+$("pinFantasy").onchange=e=>{config.pinFantasy=e.target.checked;update();};
+$("speed").onchange=e=>{config.speed=Number(e.target.value);update();};
+$("brightness").oninput=e=>{$("brightnessValue").textContent=e.target.value+"%";};
+$("brightness").onchange=e=>{config.brightness=Number(e.target.value);update();};
+$("pause").onclick=()=>{paused=!paused;$("pause").textContent=paused?"Resume":"Pause";};$("pause").textContent=paused?"Resume":"Pause";
+$("publish").onclick=async()=>{try{await withAuth(async()=>{const j=await api("publish",{config});saved=j.config;config=normalize(j.config,config.fantasy);viewingSaved=true;page=0;last=Date.now();renderControls();await refresh();status(j.preview?"Saved to isolated preview. Your live ticker is unchanged.":j.config.demoMode?"Demo published to your ticker.":"Live settings published to your ticker.");});}catch(e){status(e.message,true);}};
 let last=Date.now();setInterval(()=>{const prefs=viewingSaved&&saved?saved:config,seconds={14:20,23:12,36:6}[prefs.speed]||12;if(!paused&&Date.now()-last>=seconds*1000){last=Date.now();page=(page+1)%Math.max(1,pages);refresh();}},1000);setInterval(refresh,60000);
 async function initialize(){renderControls();await loadState();await refresh();}
 initialize().then(async()=>{const q=new URLSearchParams(location.search);if(q.has("yahoo")){history.replaceState(null,"",location.pathname);openFantasy(q.get("sport")==="baseball"?"baseball":"football");$("provider").value="Yahoo";providerHint();if(q.get("yahoo")==="ok")discover();else $("connectionError").textContent="Yahoo sign-in could not be completed.";}});

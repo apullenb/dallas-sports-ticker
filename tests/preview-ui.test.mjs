@@ -14,6 +14,9 @@ test('preview contains only panel controls, rendered screens, publish, and neces
  assert(preview.indexOf('id="status"')>preview.indexOf('id="publish"'));
  assert.match(preview,/id="status" role="status" hidden/);
  assert.match(preview,/id="pause"/);
+ assert.match(markup,/<h2>Display settings<\/h2>/);
+ for(const id of ['sport-all','sport-NBA','sport-NFL','sport-MLB','pinDallas','showFantasy','pinFantasy','speed','brightness'])assert(markup.includes('id="'+id+'"'));
+ assert.doesNotMatch(markup,/<details[^>]*>|id="teamSearch"/);
  assert.doesNotMatch(markup,/id="(?:draft|queue|layoutInfo|viewSaved|download|published)"|class="legend"|In the rotation|See it on your three panels|Publish to run the demo/);
 });
 test('preview, draft controls, pause and PIN-protected publish continue to work with removed elements',async()=>{
@@ -44,6 +47,12 @@ test('preview, draft controls, pause and PIN-protected publish continue to work 
  assert.match(el('previewMode').textContent,/DEMO · Basketball/);
  assert(el('status').hidden);
  el('pause').onclick();assert.equal(el('pause').textContent,'Resume');
+ el('sport-NFL').onclick();
+ el('pinDallas').onchange({target:{checked:true}});
+ el('pinFantasy').onchange({target:{checked:true}});
+ el('brightness').oninput({target:{value:'35'}});assert.equal(el('brightnessValue').textContent,'35%');
+ el('brightness').onchange({target:{value:'35'}});
+ el('speed').onchange({target:{value:'36'}});await settle();
  const publishing=el('publish').onclick();await settle();
  assert(el('auth').open);
  el('pin').value='1234';
@@ -51,8 +60,11 @@ test('preview, draft controls, pause and PIN-protected publish continue to work 
  await publishing;
  assert.match(el('status').textContent,/Demo published/);
  assert(!el('status').hidden);
- assert(requests.some(r=>r.action==='publish'&&r.config.demoMode));
+ assert(requests.some(r=>r.action==='publish'&&r.config.demoMode&&r.config.sportFilter==='NFL'&&r.config.pinDallas&&r.config.pinFantasy&&r.config.brightness===35&&r.config.speed===36));
  el('demoMode').onchange({target:{checked:false}});await settle();await settle();
  assert.equal(el('previewMode').textContent,'Live preview');
  assert(el('status').hidden);
+ el('showFantasy').onchange({target:{checked:false}});await settle();
+ assert(el('pinFantasy').disabled);
+ assert(requests.some(r=>r.action==='preview'&&r.config.showFantasy===false));
 });

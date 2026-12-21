@@ -117,3 +117,15 @@ test('fantasy scenes leave margin under the real four-panel 2-bit firmware budge
   }
  }
 });
+
+test('combined Dallas and fantasy pins retain the four-panel current margin in demo',async()=>{
+ for(const brightness of [55,60]){
+  for(const page of [0,1,2,3,4]){
+   for(const pinFantasy of [false,true]){
+    const r=await generateCompanion({...prefs,pinDallas:true,pinFantasy,brightness},store,defaults,page,deps);
+    const amps=fourPanelEstimate(r.bytes,r.rotation);
+    assert(amps<=1.50,'pinned frame estimated '+amps.toFixed(3)+' A before local dimming');
+   }
+  }
+ }
+});

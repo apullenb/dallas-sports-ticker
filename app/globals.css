@@ -57,3 +57,20 @@ dialog::backdrop{background:#050a14bf}
 .rig{grid-template-columns:128fr 320fr;gap:6px;align-items:start}.side{padding:0}.wide{gap:5px}.wide #bottom{width:50%;justify-self:center}
 
 .preview .publishButton{display:block;width:100%;margin:18px 0 0;padding:14px 18px;font-size:1rem;min-height:44px}.preview .status{margin-top:10px}.preview .status[hidden]{display:none}
+
+
+/* The normal setup is a small set of direct, always-visible controls. */
+.sportChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.sportChoice{border:1px solid #3b506b;background:#172437;min-height:42px;text-align:center}
+.sportChoice[aria-pressed=true]{border-color:#73f7c8;color:#a6ffe4;background:#16372f;box-shadow:inset 0 0 0 1px #73f7c8}
+.setup .option{min-height:32px;margin-top:9px}
+.setup .option input{margin:0;flex:none;width:19px;height:19px}
+.pinOption{margin-top:15px!important}
+.setup .optionNote{font-size:.8rem;color:var(--muted);margin:1px 0 0 26px}
+.fantasySettings .fantasyRow{margin-top:10px}
+.fantasySettings .fantasyRow+ .fantasyRow{padding-bottom:9px;border-bottom:1px solid var(--line)}
+.timingSettings label{font-weight:700;margin:0 0 7px}
+.timingSettings .brightnessHead{display:flex;justify-content:space-between;align-items:center;margin:17px 0 5px}
+.brightnessHead label{margin:0}
+.brightnessHead output{font-weight:750;font-variant-numeric:tabular-nums;color:var(--mint)}
+#brightness{display:block;width:100%;margin:7px 0 0;accent-color:var(--mint);height:24px;cursor:pointer}
